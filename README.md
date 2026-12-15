@@ -37,7 +37,7 @@
 |---|---|---|
 | 运行形态 | 菜单栏 App / TUI / CLI / Docker | 应用中心 fpk，常驻后台服务 + 桌面 iframe 图标 |
 | Web 界面 | 每次启动随机 key，需要手动粘一次 | 安装向导支持自定义口令（留空自动随机生成），持久化保存；应用「设置」页可随时重置，保存即生效 |
-| 数据位置 | `~/.config/magpie` 等 | `/vol<N>/@apphome/magpie/`（升级/重装不丢） |
+| 数据位置 | `~/.config/magpie` 等 | `/vol<N>/@apphome/magpie/`（升级/重装不丢）；口令与地址同步到文件管理器的 magpie 共享目录 |
 | 主程序 | `magpie-cli-linux-amd64` | 同一个二进制，sha256 固定值校验 |
 
 主程序**不做任何修改**：包内 `bin/magpie` 就是上游 release 产物，构建时按 `config/upstream/magpie.env` 里的 sha256 逐个字节校验。

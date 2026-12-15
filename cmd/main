@@ -177,6 +177,24 @@ ensure_no_auto_update() {
     return 0
 }
 
+# 把访问信息与排障日志同步到文件管理器可见的应用共享目录
+# （目录由 config/resource 的 data-share 声明、fnOS 安装时自动创建；
+# 路径取 TRIM_DATA_SHARE_PATHS，未提供时走 /var/apps/<app>/share/ 软链接）。
+# 用户由此不用 SSH 就能看到口令、地址和 hook.log。
+sync_share_docs() {
+    local share="${TRIM_DATA_SHARE_PATHS%%:*}"
+    [ -n "$share" ] || share="/var/apps/${APPNAME}/share/magpie"
+    [ -d "$share" ] || mkdir -p "$share" 2>/dev/null || true
+    [ -d "$share" ] || return 0
+    if cp -f "$INFO_FILE" "$share/access-info.txt" 2>/dev/null; then
+        chmod 644 "$share/access-info.txt" 2>/dev/null || true
+    fi
+    if [ -f "${TRIM_PKGVAR}/hook.log" ]; then
+        cp -f "${TRIM_PKGVAR}/hook.log" "$share/hook.log" 2>/dev/null \
+            && chmod 644 "$share/hook.log" 2>/dev/null || true
+    fi
+}
+
 write_access_info() {
     local lan_ip
     lan_ip="$(detect_lan_ip)"
@@ -209,6 +227,7 @@ Web 访问口令：
     sudo -u ${APPNAME} HOME=${HOME_DIR} ${BIN} --help
 EOF
     chmod 600 "$INFO_FILE" 2>/dev/null || true
+    sync_share_docs
 }
 
 rotate_log() {

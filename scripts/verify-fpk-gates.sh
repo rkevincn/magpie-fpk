@@ -119,6 +119,16 @@ grep -q 'wizard_web_key' "$TMP/cmd/config_callback" || fail "config_callback 未
 grep -q "cut -d= -f1" "$TMP/cmd/install_callback" || fail "install_callback 日志未脱敏（hook.log 不得记录口令明文）"
 grep -q "cut -d= -f1" "$TMP/cmd/config_callback" || fail "config_callback 日志未脱敏（hook.log 不得记录口令明文）"
 
+# ── 8c. 文件管理器共享目录（data-share）──
+tar xzf "$FPK" -C "$TMP" config/resource
+python3 - "$TMP/config/resource" <<'PY' || fail "config/resource 未声明 magpie 共享目录（文件管理器里看不到应用文件）"
+import json, sys
+d = json.load(open(sys.argv[1]))
+names = [s.get("name") for s in d.get("data-share", {}).get("shares", [])]
+sys.exit(0 if "magpie" in names else 1)
+PY
+grep -q 'TRIM_DATA_SHARE_PATHS' "$TMP/cmd/main" || fail "cmd/main 未用 TRIM_DATA_SHARE_PATHS 同步访问信息到共享目录"
+
 # ── 9. 图标分辨率（icon_64 槽位实际是 512，塞小图会发虚）──
 tar xzf "$TMP/app.tgz" -C "$TMP" ui/images/icon_64.png 2>/dev/null || true
 ICON_SIZE="$(python3 - "$TMP/ui/images/icon_64.png" <<'PY'

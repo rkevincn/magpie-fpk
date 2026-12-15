@@ -1,5 +1,5 @@
 appname               = magpie
-version               = 0.1.6504-2
+version               = 0.1.6539-1
 display_name          = Magpie
 desc                  = Magpie 把所有 AI 编程 Agent（Claude Code / Codex / Gemini CLI / OpenCode）的模型与供应商收在一处：本地网关（默认 3425）同时兼容 OpenAI / Anthropic / Gemini 协议并互相转换，带路由组与额度耗尽自动切换，自带 Web 管理界面（默认 3430）。本包跟随上游 yetone/magpie 自动构建。
 maintainer            = yetone
@@ -12,5 +12,5 @@ ctl_stop              = true
 service_port          = 3430
 desktop_uidir         = ui
 desktop_applaunchname = magpie.main
-changelog             = 改进：①Web 口令可在 fnOS 应用「设置」页直接设置/重置，保存后自动重启即时生效，忘记口令不再需要 SSH；②修复：保留数据重装时向导设置的口令被旧随机口令覆盖、导致登录失败的问题，现在向导输入必定生效；③安装/配置回调改用官方 TRIM_PKGVAR 定位数据目录，不再扫描猜测卷号；④hook.log 不再记录口令明文。Web 界面 3430，网关 3425。
+changelog             = 改进：①新增文件管理器可见的 magpie 共享目录：访问信息 access-info.txt（口令/登录链接/网关地址）与排障日志 hook.log 自动同步进去，查看口令和日志不再需要 SSH；②跟随上游升级至 v0.1.6539；③Web 口令可在应用「设置」页设置/重置，保存后自动重启生效；④修复重装时向导口令被旧随机口令覆盖导致登录失败的问题。Web 界面 3430，网关 3425。
 checksum              =

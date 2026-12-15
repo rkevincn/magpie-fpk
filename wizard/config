@@ -20,7 +20,7 @@
     "stepTitle": "配置说明",
     "items": [
       { "type": "tips", "helpText": "Magpie 的全部配置（供应商、密钥、路由组、网关 key）都在 Web 界面里改，本页只管访问口令。" },
-      { "type": "tips", "helpText": "打开『Magpie』图标进入界面；登录链接与网关地址见数据目录 access-info.txt。" },
+      { "type": "tips", "helpText": "打开『Magpie』图标进入界面；口令、登录链接与网关地址见文件管理器的 magpie 目录（access-info.txt）。" },
       { "type": "tips", "helpText": "网关地址：http://NAS的IP:3425 ，同时兼容 OpenAI / Anthropic / Gemini 协议。" }
     ]
   }
