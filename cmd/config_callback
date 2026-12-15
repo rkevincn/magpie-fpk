@@ -1,21 +1,92 @@
 #!/bin/bash
-# fnOS config 回调 —— 只记录安装参数，供排障用（不做任何修改动作）。
+# fnOS config 回调 —— 「应用设置」页设置/重置 Web 访问口令
 #
-# 为什么这里不"顺手把 Web 界面 key 写进桌面入口 URL"：本 hook 以【应用用户】身份运行
-# （实测 uid=937 user=magpie），而入口 URL 存在 PostgreSQL 的 trim_sac.entry 表里，
-# 只有 root 能写。早点认清这点，比留一段永远 SKIP 的代码好：
-# 入口 URL 的正确来源是包内 app/ui/config（应用中心在安装/升级时解析进 PG），
-# 所以 key 必须写在那份文件里（构建脚本负责注入，门禁负责校验两处一致）。
+# 为什么这里能做事了（2026-12 改动）：fnOS 官方文档对 config_callback 的定位就是
+# 「更新文件、重启服务或通知进程」，且 config/privilege 声明 run-as=package，
+# 回调与 cmd/main 同为应用用户，直接调 cmd/main stop/start 无权限障碍。
+# 这给用户一条不依赖 SSH 的口令（重）设置路径：
+#   装完发现不知道随机口令 / 忘记口令 → 应用中心「设置」页输入新口令 → 自动重启生效。
 #
-# 日志落到应用数据目录；卷号动态解析，不写死 /volN（fnOS 可装在任意卷）。
-APPNAME=magpie
-_ADMIN=""
-for _v in /vol[0-9]*; do
-    [ -d "${_v}/@appdata/${APPNAME}" ] && _ADMIN="${_v}/@appdata/${APPNAME}" && break
-done
-[ -n "$_ADMIN" ] || _ADMIN="${TRIM_PKGVAR:-/tmp}"
-mkdir -p "$_ADMIN" 2>/dev/null
-exec >> "${_ADMIN}/hook.log" 2>&1
-echo "=== config_callback $(date '+%F %T') uid=$(id -u) user=$(id -un) ==="
-env | grep -i '^wizard_' || echo "(no wizard params)"
+# 为什么不"顺手把 Web 界面 key 写进桌面入口 URL"：入口 URL 存在 PostgreSQL 的
+# trim_sac.entry 表里，只有 root 能写，而本回调以应用用户运行。
+# 入口 URL 的正确来源是包内 app/ui/config（应用中心在安装/升级时解析进 PG）。
+#
+# 日志落到应用数据目录；TRIM_PKGVAR 优先（官方要求），不写死卷号。
+# hook.log 只记录参数名，不记录口令明文。
+set -u
+
+APPNAME="magpie"
+
+resolve_var_dir() {
+    if [ -n "${TRIM_PKGVAR:-}" ] && mkdir -p "${TRIM_PKGVAR}" 2>/dev/null; then
+        printf '%s' "$TRIM_PKGVAR"
+        return 0
+    fi
+    local v
+    for v in /vol[0-9]*; do
+        if [ -d "${v}/@appdata/${APPNAME}" ]; then
+            printf '%s' "${v}/@appdata/${APPNAME}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+VAR_DIR="$(resolve_var_dir || true)"
+if [ -z "$VAR_DIR" ]; then
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && \
+        echo "Magpie：无法定位应用数据目录，口令未能保存。" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+    exit 1
+fi
+
+exec >> "${VAR_DIR}/hook.log" 2>&1
+echo "=== config_callback $(date '+%F %T') uid=$(id -u) user=$(id -un) var=${VAR_DIR} ==="
+env | grep -i '^wizard_' | cut -d= -f1 | sed 's/^/wizard param: /' || echo "(no wizard params)"
+
+# 留空 = 不修改口令
+if [ -z "${wizard_web_key:-}" ]; then
+    echo "(未设置新口令，不修改)"
+    exit 0
+fi
+
+if ! printf '%s\n' "$wizard_web_key" > "${VAR_DIR}/web.key" 2>/dev/null; then
+    # 目录可写时，陈旧属主的旧文件可重建（rm 后重写）
+    rm -f "${VAR_DIR}/web.key" 2>/dev/null
+    if ! printf '%s\n' "$wizard_web_key" > "${VAR_DIR}/web.key" 2>/dev/null; then
+        echo "WARN web.key 写入失败"
+        [ -n "${TRIM_TEMP_LOGFILE:-}" ] && \
+            echo "Magpie：新口令写入 web.key 失败，请检查 ${VAR_DIR} 的写权限。" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+        exit 1
+    fi
+fi
+chmod 600 "${VAR_DIR}/web.key" 2>/dev/null || true
+if [ "$(id -u)" = "0" ] && [ -n "${TRIM_UID:-}" ]; then
+    chown "${TRIM_UID}:${TRIM_GID:-${TRIM_UID}}" "${VAR_DIR}/web.key" 2>/dev/null || true
+fi
+echo "web.key 已更新，准备使新口令生效"
+
+# 生效：运行中的 magpie 进程持有的是旧口令（MAGPIE_WEB_KEY 是启动时注入的环境变量），
+# 必须重启服务。本回调与 cmd/main 同为应用用户，直接调用即可；
+# 应用未在运行时只写文件，下次启动自然生效。
+MAIN="$(dirname "$(readlink -f "$0")")/main"
+[ -x "$MAIN" ] || MAIN="${TRIM_APPDEST:-}/cmd/main"
+if [ ! -x "$MAIN" ]; then
+    echo "WARN 找不到 cmd/main，无法自动重启；新口令将在下次启动生效"
+    exit 0
+fi
+
+if "$MAIN" status >/dev/null 2>&1; then
+    echo "服务运行中 → 重启使新口令生效"
+    "$MAIN" stop
+    if "$MAIN" start; then
+        echo "✅ 新口令已生效"
+        exit 0
+    fi
+    echo "WARN 重启失败，详见 ${VAR_DIR}/start.log / magpie.log"
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && \
+        echo "Magpie：口令已保存，但服务重启失败，请手动停止后再启动应用。" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+    exit 1
+fi
+
+echo "服务未在运行，新口令将在下次启动生效"
 exit 0

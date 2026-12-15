@@ -106,9 +106,18 @@ grep -qE '"0\.0\.0\.0:\$\{GW_PORT\}"|GW_PORT=' "$TMP/cmd/main" || fail "cmd/main
 grep -q '3425' "$TMP/cmd/main" || fail "cmd/main 缺网关端口 3425"
 
 # ── 8. 向导契约 ──
-tar xzf "$FPK" -C "$TMP" wizard/install
+tar xzf "$FPK" -C "$TMP" wizard/install wizard/config
 python3 -c "import json,sys; json.load(open('$TMP/wizard/install'))" || fail "wizard/install 不是合法 JSON"
 grep -q 'wizard_web_key' "$TMP/wizard/install" || fail "wizard/install 缺少 wizard_web_key 自定义口令输入项"
+python3 -c "import json,sys; json.load(open('$TMP/wizard/config'))" || fail "wizard/config 不是合法 JSON"
+grep -q 'wizard_web_key' "$TMP/wizard/config" || fail "wizard/config 缺少 wizard_web_key（设置页无法重置口令，用户忘记口令只能 SSH）"
+
+# ── 8b. 口令落盘链路 ──
+tar xzf "$FPK" -C "$TMP" cmd/install_callback cmd/config_callback
+grep -q 'TRIM_PKGVAR' "$TMP/cmd/install_callback" || fail "install_callback 未以 TRIM_PKGVAR 定位数据目录（fnOS 官方要求，扫描卷号会猜错）"
+grep -q 'wizard_web_key' "$TMP/cmd/config_callback" || fail "config_callback 未处理 wizard_web_key（设置页口令重置失效）"
+grep -q "cut -d= -f1" "$TMP/cmd/install_callback" || fail "install_callback 日志未脱敏（hook.log 不得记录口令明文）"
+grep -q "cut -d= -f1" "$TMP/cmd/config_callback" || fail "config_callback 日志未脱敏（hook.log 不得记录口令明文）"
 
 # ── 9. 图标分辨率（icon_64 槽位实际是 512，塞小图会发虚）──
 tar xzf "$TMP/app.tgz" -C "$TMP" ui/images/icon_64.png 2>/dev/null || true

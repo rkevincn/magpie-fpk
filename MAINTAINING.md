@@ -33,8 +33,17 @@ bash scripts/scan-secrets.sh --all                            # 提交前自查
 ### 1. Web 界面安全访问契约
 
 - 安装向导（`wizard/install`）支持用户自设 Web 访问口令（留空则首次运行自动生成随机口令）。
+- **向导口令必生效**：`install_callback` 对非空向导输入无条件写入 `web.key`（覆盖旧值）。
+  保留数据重装时旧文件里是一次用户并不知情的随机口令，「旧值优先」会让用户刚设置的口令登录失败（2026-12 踩坑）。
+- **口令重置的官方路径**：fnOS「应用设置」页（`wizard/config` 的 `wizard_web_key`）→
+  `config_callback` 写入 `web.key` 并调用 `cmd/main stop/start` 重启服务使其生效
+  （fnOS 文档对 config_callback 的定位就是「更新文件、重启服务或通知进程」；`config/privilege`
+  声明 `run-as: package`，回调与 `cmd/main` 同为应用用户，无权限障碍）。服务未运行时只写文件。
+  用户忘记口令 / 装完不知道随机口令，都走这里，不需要 SSH。
 - 图标入口 `app/ui/config` 的 `url` 为 `/`。用户首次打开桌面图标时在登录框粘贴口令完成登录，浏览器会自动保存 400 天 Cookie，后续无需反复输入。
 - 口令及完整直达链接同时落盘到应用数据目录的 `access-info.txt` 与 `web.key`。
+- 回调定位数据目录一律 `$TRIM_PKGVAR` 优先（fnOS 官方要求），扫描 `/vol*/@appdata` 仅为退化兜底。
+- `hook.log` 只记录向导参数名（`cut -d= -f1`），**绝不记录口令明文**（门禁有断言）。
 
 ### 2. 用户数据必须在包外
 

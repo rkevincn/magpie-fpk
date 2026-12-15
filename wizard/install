@@ -3,8 +3,8 @@
     "stepTitle": "设置 Web 访问口令",
     "items": [
       { "type": "tips", "helpText": "Magpie Web 管理界面用于配置模型供应商（API Key、订阅登录）与网关路由，必须设置访问口令以保障安全。" },
-      { "type": "tips", "helpText": "请设置 16–64 位的访问口令（支持字母、数字、点、下划线、短横线与波浪线）。留空则会在安装时自动生成随机口令。" },
-      { "type": "tips", "helpText": "口令与访问地址会持久化保存在应用数据目录的 access-info.txt 与 web.key 中，首次打开 Web 界面或换设备时输入此口令即可登录（浏览器会自动保存 400 天）。" },
+      { "type": "tips", "helpText": "请设置 16–64 位的访问口令（支持字母、数字、点、下划线、短横线与波浪线）。留空则会在安装时自动生成随机口令（之后可在应用「设置」页重置）。" },
+      { "type": "tips", "helpText": "口令与访问地址会持久化保存在应用数据目录的 access-info.txt 与 web.key 中，首次打开 Web 界面或换设备时输入此口令即可登录（浏览器会自动保存 400 天）。忘记口令随时在应用「设置」页重置。" },
       {
         "type": "password",
         "field": "wizard_web_key",

@@ -160,7 +160,11 @@ ensure_key() {
     fi
 
     if [ -n "$WEB_KEY" ]; then
-        printf '%s\n' "$WEB_KEY" > "$KEY_FILE" 2>/dev/null || return 1
+        if ! printf '%s\n' "$WEB_KEY" > "$KEY_FILE" 2>/dev/null; then
+            # 历史版本可能以别的属主写过 web.key：目录可写即可删掉重建，不该卡死启动
+            rm -f "$KEY_FILE" 2>/dev/null
+            printf '%s\n' "$WEB_KEY" > "$KEY_FILE" 2>/dev/null || return 1
+        fi
         chmod 600 "$KEY_FILE" 2>/dev/null || true
         return 0
     fi

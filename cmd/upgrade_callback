@@ -17,5 +17,6 @@ done
 mkdir -p "$_ADMIN" 2>/dev/null
 exec >> "${_ADMIN}/hook.log" 2>&1
 echo "=== upgrade_callback $(date '+%F %T') uid=$(id -u) user=$(id -un) ==="
-env | grep -i '^wizard_' || echo "(no wizard params)"
+# 只记录参数名，不记录口令明文
+env | grep -i '^wizard_' | cut -d= -f1 | sed 's/^/wizard param: /' || echo "(no wizard params)"
 exit 0

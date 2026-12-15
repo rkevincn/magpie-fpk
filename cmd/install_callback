@@ -1,26 +1,61 @@
 #!/bin/bash
 # fnOS install 回调 —— 保存向导输入的 Web 访问口令（若有）
+#
+# 口令链路的教训（2026-12 实测）：
+#   1. 数据目录必须以 $TRIM_PKGVAR 为准（fnOS 官方文档明确要求），扫描 /vol*/@appdata
+#      只是退化兜底 —— 残留目录会猜错卷，目录未建时会落到 /tmp，口令凭空丢失。
+#   2. 安装语义 = 用户刚在向导里输入的口令优先：非空即写入（覆盖旧值）。
+#      保留数据重装时旧 web.key 里是一次用户并不知情的随机口令，
+#      「旧值优先」会让向导里明明设置过的口令登录失败。
+#   3. 口令是敏感值：hook.log 只记录参数名，不记录内容。
+#   4. 写入失败不中断安装（首次启动 ensure_key 会生成随机口令兜底），
+#      但要把原因写进 TRIM_TEMP_LOGFILE 让用户看见，而不是静默吞掉。
 set -u
 
 APPNAME="magpie"
-_ADMIN=""
-for _v in /vol[0-9]*; do
-    [ -d "${_v}/@appdata/${APPNAME}" ] && _ADMIN="${_v}/@appdata/${APPNAME}" && break
-done
-[ -n "$_ADMIN" ] || _ADMIN="${TRIM_PKGVAR:-/tmp}"
-mkdir -p "$_ADMIN" 2>/dev/null
-exec >> "${_ADMIN}/hook.log" 2>&1
 
-echo "=== install_callback $(date '+%F %T') uid=$(id -u) user=$(id -un) ==="
-env | grep -i '^wizard_' || echo "(no wizard params)"
-
-# 若用户在向导中设置了口令（且未存在旧 key），预写入 web.key
-if [ -n "${wizard_web_key:-}" ]; then
-    if [ ! -s "${_ADMIN}/web.key" ]; then
-        printf '%s\n' "$wizard_web_key" > "${_ADMIN}/web.key"
-        chmod 600 "${_ADMIN}/web.key" 2>/dev/null || true
-        echo "已从向导初始化 web.key"
+resolve_var_dir() {
+    if [ -n "${TRIM_PKGVAR:-}" ] && mkdir -p "${TRIM_PKGVAR}" 2>/dev/null; then
+        printf '%s' "$TRIM_PKGVAR"
+        return 0
     fi
+    local v
+    for v in /vol[0-9]*; do
+        if [ -d "${v}/@appdata/${APPNAME}" ]; then
+            printf '%s' "${v}/@appdata/${APPNAME}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+VAR_DIR="$(resolve_var_dir || true)"
+if [ -z "$VAR_DIR" ]; then
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && \
+        echo "Magpie：无法定位应用数据目录，向导口令未能保存；首次启动将自动生成随机口令，可在应用「设置」页重置。" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+    exit 0
+fi
+
+exec >> "${VAR_DIR}/hook.log" 2>&1
+echo "=== install_callback $(date '+%F %T') uid=$(id -u) user=$(id -un) var=${VAR_DIR} ==="
+# 只记录参数名，不记录口令明文
+env | grep -i '^wizard_' | cut -d= -f1 | sed 's/^/wizard param: /' || echo "(no wizard params)"
+
+if [ -n "${wizard_web_key:-}" ]; then
+    if printf '%s\n' "$wizard_web_key" > "${VAR_DIR}/web.key" 2>/dev/null; then
+        chmod 600 "${VAR_DIR}/web.key" 2>/dev/null || true
+        # 回调可能以 root 运行而服务以应用用户运行（或反之）：对齐属主，保证服务侧可读
+        if [ "$(id -u)" = "0" ] && [ -n "${TRIM_UID:-}" ]; then
+            chown "${TRIM_UID}:${TRIM_GID:-${TRIM_UID}}" "${VAR_DIR}/web.key" 2>/dev/null || true
+        fi
+        echo "已保存向导设置的 Web 口令（web.key 已更新）"
+    else
+        echo "WARN web.key 写入失败"
+        [ -n "${TRIM_TEMP_LOGFILE:-}" ] && \
+            echo "Magpie：向导口令写入 web.key 失败；首次启动将自动生成随机口令，可在应用「设置」页重置。" > "$TRIM_TEMP_LOGFILE" 2>/dev/null
+    fi
+else
+    echo "(向导未设置口令；保留数据重装沿用原口令，全新安装则首次启动自动生成随机口令)"
 fi
 
 exit 0

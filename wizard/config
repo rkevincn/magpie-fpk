@@ -1,10 +1,27 @@
 [
   {
+    "stepTitle": "Web 访问口令",
+    "items": [
+      { "type": "tips", "helpText": "在此设置新的 Web 访问口令（16–64 位，支持字母、数字、点、下划线、短横线与波浪线）；留空表示不修改。" },
+      { "type": "tips", "helpText": "保存后应用会自动重启，新口令即刻生效；已登录的浏览器需要在登录框输入新口令。" },
+      { "type": "tips", "helpText": "安装时留空自动生成的随机口令、或忘记了的口令，都可以在这里重置，无需 SSH。" },
+      {
+        "type": "password",
+        "field": "wizard_web_key",
+        "label": "新口令（留空 = 不修改）",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^(|[A-Za-z0-9._~-]{16,64})$", "message": "口令需为 16–64 位字符（支持字母、数字及 . _ ~ -）；留空表示不修改" }
+        ]
+      }
+    ]
+  },
+  {
     "stepTitle": "配置说明",
     "items": [
-      { "type": "tips", "helpText": "Magpie 的全部配置（供应商、密钥、路由组、网关 key）都在 Web 界面里改，本页只作说明。" },
+      { "type": "tips", "helpText": "Magpie 的全部配置（供应商、密钥、路由组、网关 key）都在 Web 界面里改，本页只管访问口令。" },
       { "type": "tips", "helpText": "打开『Magpie』图标进入界面；登录链接与网关地址见数据目录 access-info.txt。" },
-      { "type": "tips", "helpText": "忘记 Web 界面密钥时：删除数据目录下的 web.key 后重启应用，会重新生成一个新密钥。" }
+      { "type": "tips", "helpText": "网关地址：http://NAS的IP:3425 ，同时兼容 OpenAI / Anthropic / Gemini 协议。" }
     ]
   }
 ]
