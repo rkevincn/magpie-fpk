@@ -339,7 +339,8 @@ start_watcher() {
     here="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
     stop_watcher
     if [ -n "$here" ] && [ -f "$here/magpie-watcher.py" ] && command -v python3 >/dev/null 2>&1; then
-        nohup python3 "$here/magpie-watcher.py" "${TRIM_APPDEST}/bin" >> "$LOG_FILE" 2>&1 &
+        # 插件目录显式传入：与上面给 magpie 的 XDG_CONFIG_HOME 保持同一来源（$HOME_DIR 随安装卷变化，不能让 watcher 自己猜）
+        nohup python3 "$here/magpie-watcher.py" "${TRIM_APPDEST}/bin" "${HOME_DIR}/.config/magpie/plugins" >> "$LOG_FILE" 2>&1 &
         echo $! > "$WATCHER_PID_FILE"
     fi
 }

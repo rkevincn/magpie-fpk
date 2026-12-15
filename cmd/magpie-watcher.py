@@ -70,8 +70,20 @@ def patch_file(path):
         return False
 
 
+def default_plugins_dir():
+    # 未显式传入时的兜底：跟随 magpie 自身的配置目录解析顺序（XDG_CONFIG_HOME，否则 $HOME/.config）。
+    # 不能写死卷号：应用可能装在任意 /vol<N>，写死会监听一个不存在的目录，内联静默失效。
+    config_dir = os.environ.get("XDG_CONFIG_HOME")
+    if not config_dir:
+        home = os.environ.get("HOME")
+        if not home:
+            return ""
+        config_dir = os.path.join(home, ".config")
+    return os.path.join(config_dir, "magpie", "plugins")
+
+
 def inline_plugin_pages(plugins_dir):
-    if not os.path.isdir(plugins_dir):
+    if not plugins_dir or not os.path.isdir(plugins_dir):
         return
     try:
         for root, dirs, files in os.walk(plugins_dir):
@@ -114,7 +126,7 @@ def main():
         return 1
 
     bin_dir = os.path.abspath(sys.argv[1])
-    plugins_dir = sys.argv[2] if len(sys.argv) > 2 else "/vol2/@apphome/magpie/.config/magpie/plugins"
+    plugins_dir = sys.argv[2] if len(sys.argv) > 2 else default_plugins_dir()
     main_bin = os.path.join(bin_dir, "magpie")
     update_dir = os.path.join(bin_dir, ".magpie-update")
 
