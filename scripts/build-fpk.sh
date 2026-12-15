@@ -66,8 +66,9 @@ BINARY_SHA256="$(sha256sum "$WORK/$ASSET" | awk '{print $1}')"
 echo "Binary SHA256: $BINARY_SHA256"
 
 # 静态链接断言：要求零动态依赖（否则 fnOS 上可能缺库起不来）
+# ldd 固定 LC_ALL=C：其「not a dynamic executable」会随 locale 翻译，中文环境下匹配不到会误报成动态依赖
 if command -v ldd >/dev/null 2>&1; then
-    LDD_OUT="$(ldd "$WORK/$ASSET" 2>&1 || true)"
+    LDD_OUT="$(LC_ALL=C ldd "$WORK/$ASSET" 2>&1 || true)"
     case "$LDD_OUT" in
         *"not a dynamic executable"*|*"not found"*|"") : ;;
         *) echo "::error:: 二进制存在动态依赖，不符合静态链接预期"; printf '%s\n' "$LDD_OUT"; exit 1 ;;

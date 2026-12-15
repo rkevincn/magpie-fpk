@@ -50,7 +50,8 @@ tar xzf "$TMP/app.tgz" -C "$TMP" bin/magpie ui/config
 [ -x "$TMP/bin/magpie" ] || fail "bin/magpie 不可执行"
 chmod +x "$TMP/bin/magpie"
 if command -v ldd >/dev/null 2>&1; then
-    LDD_OUT="$(ldd "$TMP/bin/magpie" 2>&1 || true)"
+    # LC_ALL=C：ldd 的「not a dynamic executable」会随 locale 翻译，中文环境下匹配不到会误报
+    LDD_OUT="$(LC_ALL=C ldd "$TMP/bin/magpie" 2>&1 || true)"
     case "$LDD_OUT" in
         *"not a dynamic executable"*|*"not found"*|"") : ;;
         *) fail "bin/magpie 存在动态依赖（fnOS 上可能缺库）" ;;
