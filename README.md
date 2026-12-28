@@ -54,4 +54,6 @@ python3 scripts/validate-gh-workflows.py .github/workflows   # 改 workflow 后�
 
 `.github/workflows/auto-update.yml` 长驻轮询上游 release（每 5 分钟一次 tick，跑满 5.5 小时后自续跑），发现新版本就 bump `config/upstream/magpie.env` 与 `manifest` 的版本号并提交，随后触发 `build.yml` 构建与发布。全链路无人工断点。
 
+上游发布极高频（几乎每 commit 一版，约 80 版/天），逐版跟随没有意义，因此跟随策略为：**每天最多跟随一次，且只跟发布已满 24 小时的版本**——盯住 Release 对应 commit 的年龄，跳过刚出炉的版本。两个阈值均可用环境变量覆盖：`MAGPIE_SOAK_HOURS`（沉淀窗口）、`MAGPIE_BUMP_MIN_HOURS`（两次跟随最小间隔），设 0 关闭对应限制。
+
 维护细节见 [MAINTAINING.md](MAINTAINING.md)。

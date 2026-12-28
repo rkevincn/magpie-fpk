@@ -12,6 +12,15 @@
 - 载荷资产：`magpie-cli-linux-amd64`（静态链接 Go 二进制，零运行时依赖，`ldd` 必须报 `not a dynamic executable`）
 - 图标：`assets/icon_512.png`，取自上游 `build/darwin/magpie.icns` 里的 `ic10`（1024×1024 PNG 块），按其 alpha 边界等比裁到 512。**不要用 `build/icon/magpie.svg`** —— 那是菜单栏 tray 标记，没有圆角方块底，当 App 图标会显得单薄。
 
+## 跟随节奏（节流）
+
+上游几乎每 commit 发一版（~80 版/天）。逐版跟随 = CI 分钟、Release 列表和用户升级提示全在空转。默认策略（两个变量设 0 关闭对应限制）：
+
+- **沉淀窗口** `MAGPIE_SOAK_HOURS=24`：只跟发布已满 24h 的版本。盯的是 Release 对应 **commit** 的年龄——commit 必先于发布，`published_at` 达标即保证 commit 达标；选中后再实际解析一次 commit（`commits/<tag>`）作双保险，解析不出就不跟。
+- **最小间隔** `MAGPIE_BUMP_MIN_HOURS=24`：距上次改 `config/upstream/magpie.env` 的提交（自动 bump 与手工同步都算）不足 24h 时，tick 直接 SKIP。
+
+由此本包大约每天出一版、稳定落后上游一个沉淀窗口（≈24h），跳过的版本号不逐个补发。手工要立即跟随时设 `MAGPIE_BUMP_MIN_HOURS=0` 跑 tick。
+
 ## 本地构建与验证
 
 ```bash

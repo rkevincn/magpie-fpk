@@ -2,13 +2,19 @@
 # auto-update-tick.sh — 单次上游巡检（一次「tick」）
 # 只做【检测 + bump + 提交 + 触发构建】，不负责发布（Release 归属 build.yml 独占）。
 # 可独立手动运行（不依赖 CI，便于本机验证）。退出码始终 0（失败不中断长驻循环）。
+#
+# 跟随节奏（节流）：上游几乎每 commit 发一版（~80 版/天），逐版跟随只是空转——
+# 每天最多跟随一次（MAGPIE_BUMP_MIN_HOURS，默认 24h），
+# 且只跟发布已满沉淀窗口的版本（MAGPIE_SOAK_HOURS，默认 24h，盯 Release 对应
+# commit 的年龄，见 detect-upstream.py）。两个变量设 0 关闭对应限制。
 set -uo pipefail
 
 MAGPIE_ENV=config/upstream/magpie.env
 
 log() { echo "[$(date -u '+%H:%M:%S')] $*"; }
 
-# ── 1. 探测上游 ──
+# ── 1. 探测上游（沉淀窗口默认 24h：只认发布满 24h 的版本，盯 Release 对应 commit 的年龄）──
+export MAGPIE_SOAK_HOURS="${MAGPIE_SOAK_HOURS:-24}"
 LATEST="$(python3 scripts/detect-upstream.py magpie 2>/dev/null)"
 if [ -z "$LATEST" ]; then
     log "WARN 未能解析可打包的 magpie 版本，本轮跳过"
@@ -71,6 +77,23 @@ if [ "$CHANGED" != "1" ]; then
     fi
     log "up-to-date: magpie=${CUR_ENV_VER} fpk=${CUR_VER_FULL}"
     exit 0
+fi
+
+# ── 2b. 节流：每天最多跟随一次 ──
+# 判据取「最后一次改动 config/upstream/magpie.env 的提交时间」（自动 bump 与手工
+# 同步都算），距今不足 MIN_BUMP_HOURS 就不追——版本新鲜度已由沉淀窗口把关，
+# 这里管住的是跟随频率。设 MAGPIE_BUMP_MIN_HOURS=0 可关闭（如需手工立即跟随）。
+MIN_BUMP_HOURS="${MAGPIE_BUMP_MIN_HOURS:-24}"
+case "$MIN_BUMP_HOURS" in ''|*[!0-9]*) MIN_BUMP_HOURS=24 ;; esac
+if [ "$MIN_BUMP_HOURS" -gt 0 ]; then
+    LAST_PIN="$(git log -1 --format=%ct -- config/upstream/magpie.env 2>/dev/null || true)"
+    if [ -n "${LAST_PIN:-}" ] && [ "${LAST_PIN:-0}" -gt 0 ]; then
+        PIN_AGE_H=$(( ( $(date +%s) - LAST_PIN ) / 3600 ))
+        if [ "$PIN_AGE_H" -lt "$MIN_BUMP_HOURS" ]; then
+            log "SKIP 节流：${PIN_AGE_H}h 前刚跟随过 ${CUR_ENV_VER}（< ${MIN_BUMP_HOURS}h），暂不追 ${LATEST}"
+            exit 0
+        fi
+    fi
 fi
 
 log "发现上游更新: magpie ${CUR_ENV_VER} -> ${LATEST}"
